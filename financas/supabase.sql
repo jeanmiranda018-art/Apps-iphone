@@ -10,7 +10,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.households (
   id uuid primary key default gen_random_uuid(),
   name text not null default 'Família',
-  invite_code text not null unique default upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6)),
+  invite_code text not null unique default upper(substr(encode(gen_random_bytes(5), 'hex'), 1, 8)),
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
@@ -44,6 +44,7 @@ create table if not exists public.history (
   summary text not null,
   at timestamptz not null default now()
 );
+alter table public.households alter column invite_code set default upper(substr(encode(gen_random_bytes(5), 'hex'), 1, 8));
 create index if not exists history_hh_app_at on public.history (household_id, app, at desc);
 
 -- Cópias de segurança automáticas (uma por dia, guardadas por 90 dias)
