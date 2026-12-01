@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meu App">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Meu App</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topo"><h1 id="titulo">Início</h1></header>
+<main id="tela"></main>
+<div id="aviso" class="aviso" hidden>Nova versão disponível — <button id="atualizar">atualizar</button></div>
+<nav class="abas">
+  <a href="#/inicio" data-r="inicio">Início</a>
+  <a href="#/novo" data-r="novo">Novo</a>
+  <a href="#/ajustes" data-r="ajustes">Ajustes</a>
+</nav>
+<script src="app.js" type="module"></script>
+</body>
+</html>
