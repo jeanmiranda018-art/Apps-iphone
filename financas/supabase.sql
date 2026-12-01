@@ -85,6 +85,12 @@ drop policy if exists backups_ver on public.state_backups;
 create policy backups_ver on public.state_backups for select to authenticated using (public.is_member(household_id));
 -- (gravar dados só pelas funções abaixo, que conferem tudo)
 
+-- Libera as tabelas do app para quem entrou (as regras RLS acima continuam valendo)
+grant usage on schema public to authenticated;
+grant select on public.households, public.members, public.app_state, public.history, public.state_backups to authenticated;
+grant insert on public.history to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Criar a família
 create or replace function public.create_household(p_name text, p_display text)
 returns public.households language plpgsql security definer set search_path = public as $$
