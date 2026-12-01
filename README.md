@@ -1,7 +1,9 @@
 # Apps para iPhone
 
-Aplicativos pessoais e familiares (PWA), um por pasta.
+Aplicativos pessoais e familiares (PWA), um por pasta. Publicados via GitHub Pages:
+https://jeanmiranda018-art.github.io/Apps-iphone/
 
+- `financas/` — Finanças Projeto 2028 (sincroniza pelo Supabase; script do banco em `financas/supabase.sql`)
 - `modelo/` — modelo base de teste
 
-Publicado via GitHub Pages: https://jeanmiranda018-art.github.io/Apps-iphone/
+Nenhum dado pessoal fica neste repositório: os dados ficam no Supabase, protegidos por login e regras de segurança.
