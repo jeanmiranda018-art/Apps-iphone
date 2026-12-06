@@ -516,12 +516,13 @@ const FORMS = {
   authReset: async f => { const { error } = await SYNC.sb.auth.resetPasswordForEmail(fd(f).email.trim(), { redirectTo: APP_URL }); AUTH_MODE = 'login'; V.authMsg = error ? authErr(error) : 'Se o e-mail tiver conta, chega um link para criar nova senha.'; V.authErr = !!error; render(); },
   authNewPass: async f => { const { error } = await SYNC.sb.auth.updateUser({ password: fd(f).pass }); if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } toast('Senha alterada'); await afterLogin(); }
 };
+function ensureSlug() { if (!S.cfg.slug) { S.cfg.slug = slugify(S.studio.name) || 'slompo-nail'; S.cfg.bookingOn = true; touch('cfg'); DIRTY = true; saveLocal(); } }
 function authErr(e) { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/confirm/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.'; if (/already registered/i.test(m)) return 'Esse e-mail já tem conta. Toque em "Já tenho conta".'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; return m || 'Não foi possível concluir.'; }
 async function afterLogin(hhReady) {
   try {
     if (!hhReady) { const h = await SYNC.findHousehold(!SYNC.user.is_anonymous); if (!h) { AUTH_MODE = 'login'; V.authMsg = 'Falta só o código da família para ligar este aparelho à conta.'; V.authErr = false; render(); return; } }
     try { localStorage.setItem('slompo_mode', 'cloud'); if (!localStorage.getItem('fin2028_hh') && SYNC.hh) localStorage.setItem('fin2028_hh', JSON.stringify({ id: SYNC.hh.id, name: SYNC.hh.name, invite_code: SYNC.hh.invite_code, display: S.studio.pro, user: SYNC.user.id })); } catch (e) { }
-    AUTH_MODE = null; render(); await SYNC.pull(); DIRTY = true; await SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); toast('Conectada ✓ — dados sincronizados');
+    AUTH_MODE = null; render(); await SYNC.pull(); ensureSlug(); DIRTY = true; await SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); toast('Conectada ✓ — dados sincronizados');
     if (location.hash.includes('access_token') || location.hash.includes('type=')) go('#/hoje');
   } catch (e) { console.error(e); V.authMsg = 'Entrou, mas não foi possível abrir os dados: ' + (e.message || e); V.authErr = true; AUTH_MODE = 'login'; render(); }
 }
@@ -587,7 +588,7 @@ window.addEventListener('online', () => { SYNC.setStatus(SYNC.status); SYNC.push
 window.addEventListener('offline', () => SYNC.setStatus(SYNC.status));
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if (V.path === 'instalar') render(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (SYNC.enabled) { SYNC.pull().catch(() => { }); SYNC.loadRequests(); } safeRender(); } });
-setInterval(() => { if (document.visibilityState === 'visible' && (V.path === 'hoje' || V.path === 'agenda')) safeRender(); }, 60000);
+setInterval(() => { if (document.visibilityState !== 'visible') return; if (SYNC.enabled) SYNC.loadRequests(); if (V.path === 'hoje' || V.path === 'agenda') safeRender(); }, 60000);
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -615,7 +616,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       let h = null; try { h = await SYNC.findHousehold(!u.is_anonymous); } catch (e) { console.error(e); }
       if (!h && !SYNC.hh) { if (mode === 'local') { render(); handleSpecialRoutes(); return; } AUTH_MODE = 'login'; render(); return; }
       try { localStorage.setItem('slompo_mode', 'cloud'); } catch (e) { }
-      render(); handleSpecialRoutes(); try { await SYNC.pull(); SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); } catch (e) { console.error(e); SYNC.setStatus('err', e.message); } return; }
+      render(); handleSpecialRoutes(); try { await SYNC.pull(); ensureSlug(); SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); } catch (e) { console.error(e); SYNC.setStatus('err', e.message); } return; }
   }
   if (!mode && hasSb) { AUTH_MODE = 'login'; render(); return; }
   render(); handleSpecialRoutes();
