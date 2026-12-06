@@ -391,14 +391,16 @@ const SYNC = {
   get enabled() { return !!(this.sb && this.user && this.hh); },
   init() {
     if (!CFG.url || !CFG.key || !window.supabase) return false;
-    this.sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'slompo_auth' } });
+    this.sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'fin2028_auth' } }); // mesma sessão do app Finanças (mesmo endereço)
     return true;
   },
   async session() { if (!this.sb) return null; try { const { data } = await this.sb.auth.getSession(); this.user = data.session ? data.session.user : null; } catch (e) { this.user = null; } return this.user; },
-  async findHousehold() {
+  famCache() { try { return JSON.parse(localStorage.getItem('fin2028_hh') || 'null'); } catch (e) { return null; } },
+  async findHousehold(create) {
     const { data, error } = await this.sb.from('members').select('display_name,households(id,name,invite_code)').eq('user_id', this.user.id).limit(1);
-    if (error) throw error;
+    if (error) { const c = this.famCache(); if (c && c.user === this.user.id) { this.hh = { id: c.id, name: c.name, invite_code: c.invite_code }; return this.hh; } throw error; }
     if (data && data.length && data[0].households) { this.hh = data[0].households; return this.hh; }
+    if (!create) return null;
     const r = await this.sb.rpc('create_household', { p_name: 'Slompo Nail Designer', p_display: S.studio.pro || 'Geovana' });
     if (r.error) throw r.error; this.hh = Array.isArray(r.data) ? r.data[0] : r.data; return this.hh;
   },
@@ -431,6 +433,11 @@ const SYNC = {
     if (!this.enabled) return;
     try { if (this.chan) this.sb.removeChannel(this.chan); } catch (e) { }
     this.chan = this.sb.channel('nail-' + this.hh.id).on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: 'household_id=eq.' + this.hh.id }, p => { const r = p.new || {}; if (r.app !== APPKEY) return; if (Number(r.version) === this.v) return; this.pull().catch(() => { }); }).subscribe();
+  },
+  async joinFamily(code, name) {
+    if (!this.user) { const { data, error } = await this.sb.auth.signInAnonymously(); if (error) throw error; this.user = data.user; }
+    const { data, error } = await this.sb.rpc('join_household', { p_code: String(code).trim().toUpperCase(), p_display: name || S.studio.pro || 'Geovana' });
+    if (error) throw error; this.hh = Array.isArray(data) ? data[0] : data; return this.hh;
   },
   async uploadPhoto(rec, blob) {
     if (!this.enabled || !online()) return;

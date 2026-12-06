@@ -1,4 +1,4 @@
-const VERSAO = 'slompo-2026-12-05b';
+const VERSAO = 'slompo-2026-12-05c';
 const SHELL = ['./', 'index.html', 'app.css', 'core.js', 'views.js', 'actions.js', 'config.js', 'vendor/supabase.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'agendar.html'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(SHELL))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('slompo-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -451,7 +451,7 @@ const ACT = {
   showAuth: () => { AUTH_MODE = 'login'; V.authMsg = ''; render(); },
   authMode: d => { AUTH_MODE = d.m; V.authMsg = ''; render(); },
   localMode: () => { try { localStorage.setItem('slompo_mode', 'local'); } catch (e) { } AUTH_MODE = null; go('#/hoje'); render(); },
-  logout: () => confirmBox('Sair desta conta neste aparelho? Os dados continuam na nuvem e ficam também salvos aqui.', async () => { try { await SYNC.sb.auth.signOut(); } catch (e) { } SYNC.user = null; SYNC.hh = null; SYNC.requests = []; try { localStorage.setItem('slompo_mode', 'local'); } catch (e) { } render(); }, 'Sair'),
+  logout: () => confirmBox('Desconectar este aparelho da conta da família? Os dados continuam na nuvem e salvos aqui. Atenção: no computador (mesmo navegador), o app Finanças também será desconectado e vai pedir o código da família de novo.', async () => { try { await SYNC.sb.auth.signOut(); } catch (e) { } SYNC.user = null; SYNC.hh = null; SYNC.requests = []; try { localStorage.setItem('slompo_mode', 'local'); } catch (e) { } render(); }, 'Sair'),
   syncNow: () => { DIRTY = true; SYNC.push().then(() => { SYNC.loadRequests(); SYNC.uploadPending(); toast(SYNC.status === 'ok' ? 'Sincronizado ✓' : 'Não foi possível sincronizar agora', SYNC.status !== 'ok'); }); },
   exportJson: async d => {
     const out = { app: APPKEY, exportedAt: new Date().toISOString(), state: S, photos: {} };
@@ -506,15 +506,21 @@ const FORMS = {
   studio: f => { const v = fd(f); Object.assign(S.studio, { name: v.name, pro: v.pro, whats: v.whats, insta: (v.insta || '').replace(/^@/, ''), review: v.review, address: v.address, policy: v.policy, pixType: v.pixType, pixKey: v.pixKey.trim(), pixName: v.pixName, pixCity: v.pixCity }); touch('studio'); commit('Estúdio salvo ✓'); },
   hours: f => { const v = fd(f); const h = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) h[d] = v['on' + d] ? [v['s' + d], v['e' + d]] : null; Object.assign(S.cfg, { hours: h, lunch: v.lunchOn ? [v.ls, v.le] : null, buffer: Number(v.buffer || 0), step: Number(v.step || 30), minAdvH: Number(v.minAdvH || 0), maxDays: Number(v.maxDays || 45), depositPct: Number(v.depositPct || 0), missedDays: Number(v.missedDays || 60), remindHour: v.remindHour || '18:00', warrantyDays: Number(v.warrantyDays || 0), followDays: Number(v.followDays || 3) }); touch('cfg'); commit('Horários salvos ✓'); },
   slug: f => { const v = fd(f); const s = slugify(v.slug); if (s.length < 3) return toast('Use pelo menos 3 letras', true); S.cfg.slug = s; S.cfg.bookingOn = !!v.on; touch('cfg'); SYNC.bookingDb = SYNC.bookingDb === false ? false : null; commit('Link salvo ✓'); },
+  authCode: async f => {
+    const v = fd(f); const b = $('button.pri', f); b.disabled = true; b.textContent = 'Conectando…'; V.authCode = v.code;
+    try { await SYNC.joinFamily(v.code, v.display); try { localStorage.setItem('fin2028_hh', JSON.stringify({ id: SYNC.hh.id, name: SYNC.hh.name, invite_code: SYNC.hh.invite_code, display: v.display, user: SYNC.user.id })); } catch (e) { } await afterLogin(true); }
+    catch (e) { console.error(e); V.authMsg = /invalid code/i.test(e.message || '') ? 'Código não encontrado. Confira no app Finanças → Configurações → Conta e família.' : /cheia/.test(e.message || '') ? 'A família já tem o máximo de aparelhos conectados.' : /anonymous|disabled/i.test(e.message || '') ? 'O acesso sem senha está desligado no Supabase. Use "Entrar com e-mail e senha".' : authErr(e); V.authErr = true; render(); }
+  },
   authLogin: async f => { const v = fd(f); const b = $('button.pri', f); b.disabled = true; const { data, error } = await SYNC.sb.auth.signInWithPassword({ email: v.email.trim(), password: v.pass }); b.disabled = false; if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } SYNC.user = data.user; await afterLogin(); },
   authSignup: async f => { const v = fd(f); const { data, error } = await SYNC.sb.auth.signUp({ email: v.email.trim(), password: v.pass, options: { emailRedirectTo: APP_URL } }); if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } if (data.session) { SYNC.user = data.user; await afterLogin(); } else { AUTH_MODE = 'login'; V.authMsg = 'Conta criada! Abra o e-mail de confirmação, toque no link e volte aqui para entrar.'; V.authErr = false; render(); } },
   authReset: async f => { const { error } = await SYNC.sb.auth.resetPasswordForEmail(fd(f).email.trim(), { redirectTo: APP_URL }); AUTH_MODE = 'login'; V.authMsg = error ? authErr(error) : 'Se o e-mail tiver conta, chega um link para criar nova senha.'; V.authErr = !!error; render(); },
   authNewPass: async f => { const { error } = await SYNC.sb.auth.updateUser({ password: fd(f).pass }); if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } toast('Senha alterada'); await afterLogin(); }
 };
 function authErr(e) { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/confirm/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.'; if (/already registered/i.test(m)) return 'Esse e-mail já tem conta. Toque em "Já tenho conta".'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; return m || 'Não foi possível concluir.'; }
-async function afterLogin() {
+async function afterLogin(hhReady) {
   try {
-    await SYNC.findHousehold(); try { localStorage.setItem('slompo_mode', 'cloud'); } catch (e) { }
+    if (!hhReady) { const h = await SYNC.findHousehold(!SYNC.user.is_anonymous); if (!h) { AUTH_MODE = 'login'; V.authMsg = 'Falta só o código da família para ligar este aparelho à conta.'; V.authErr = false; render(); return; } }
+    try { localStorage.setItem('slompo_mode', 'cloud'); if (!localStorage.getItem('fin2028_hh') && SYNC.hh) localStorage.setItem('fin2028_hh', JSON.stringify({ id: SYNC.hh.id, name: SYNC.hh.name, invite_code: SYNC.hh.invite_code, display: S.studio.pro, user: SYNC.user.id })); } catch (e) { }
     AUTH_MODE = null; render(); await SYNC.pull(); DIRTY = true; await SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); toast('Conectada ✓ — dados sincronizados');
     if (location.hash.includes('access_token') || location.hash.includes('type=')) go('#/hoje');
   } catch (e) { console.error(e); V.authMsg = 'Entrou, mas não foi possível abrir os dados: ' + (e.message || e); V.authErr = true; AUTH_MODE = 'login'; render(); }
@@ -603,7 +609,13 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   if (hasSb) {
     SYNC.sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY') { SYNC.user = session && session.user; AUTH_MODE = 'newpass'; render(); } if (ev === 'SIGNED_OUT') SYNC.user = null; });
     const u = await SYNC.session();
-    if (u) { render(); handleSpecialRoutes(); try { await SYNC.findHousehold(); await SYNC.pull(); SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); } catch (e) { console.error(e); SYNC.setStatus('err', e.message); } return; }
+    const cm = location.hash.match(/conectar\?codigo=([A-Za-z0-9]+)/);
+    if (cm && !u) { AUTH_MODE = 'login'; V.authCode = cm[1].toUpperCase(); history.replaceState(null, '', '#/hoje'); render(); return; }
+    if (u) {
+      let h = null; try { h = await SYNC.findHousehold(!u.is_anonymous); } catch (e) { console.error(e); }
+      if (!h && !SYNC.hh) { if (mode === 'local') { render(); handleSpecialRoutes(); return; } AUTH_MODE = 'login'; render(); return; }
+      try { localStorage.setItem('slompo_mode', 'cloud'); } catch (e) { }
+      render(); handleSpecialRoutes(); try { await SYNC.pull(); SYNC.push(); SYNC.subscribe(); SYNC.uploadPending(); SYNC.publishBooking(); SYNC.loadRequests(); } catch (e) { console.error(e); SYNC.setStatus('err', e.message); } return; }
   }
   if (!mode && hasSb) { AUTH_MODE = 'login'; render(); return; }
   render(); handleSpecialRoutes();
