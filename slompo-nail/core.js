@@ -98,6 +98,8 @@ const COLORS = ['#c98f80', '#b5557a', '#8e6bbf', '#4a7fc1', '#3c9d8f', '#6f9d3c'
 const DEFAULT_TPL = {
   confirm: 'Oi, {primeiro_nome}! 💅 Aqui é a {profissional}, do {estudio}.\nSeu horário está marcado para *{dia_semana}, {data} às {hora}* — {servico}.\nPosso confirmar? Responda *SIM* para confirmar. ✨',
   remind: 'Oi, {primeiro_nome}! Passando para lembrar do seu horário *amanhã ({data}) às {hora}* — {servico}. 💖\n📍 {endereco}\nSe precisar remarcar, me avise com antecedência, tá? 🙏',
+  aftercare: 'Obrigada pela visita, {primeiro_nome}! 💅 Cuidados para suas unhas durarem mais:\n• Evite água muito quente e sauna nas primeiras 24h\n• Use luvas para lavar louça e com produtos de limpeza\n• Passe óleo de cutícula todos os dias\n• Não use as unhas como ferramenta (abrir latinha, tirar adesivo…)\n• Se descolar ou quebrar, NÃO arranque: me mande uma foto que eu resolvo\nSua manutenção ideal: até {retorno}. ✨',
+  followup: 'Oi, {primeiro_nome}! 💖 Já faz {dias} dias do seu atendimento ({servico}). Como estão suas unhas?\nSe alguma descolou, lascou ou incomodou, me manda uma fotinho por aqui que eu resolvo. ✨',
   thanks: 'Obrigada pela visita, {primeiro_nome}! 💅✨ Espero que tenha amado suas unhas.\nSe puder, deixe sua avaliação: {avaliacao}\nE marque @{instagram} quando postar! 📸',
   birthday: 'Feliz aniversário, {primeiro_nome}! 🎂💖 Desejo um ano lindo para você.\nDe presente, você tem um mimo especial no seu próximo horário este mês. É só me chamar! ✨',
   maintenance: 'Oi, {primeiro_nome}! 💅 Já está chegando a hora da sua manutenção (último atendimento em {ultima_visita}).\nQuer que eu reserve um horário para você? Tenho vagas esta semana. ✨',
@@ -108,7 +110,7 @@ const DEFAULT_TPL = {
   request_ok: 'Oi, {primeiro_nome}! 💅 Recebi seu pedido pelo link e seu horário está *confirmado*: {dia_semana}, {data} às {hora} — {servico}.\n📍 {endereco}\nTe espero! ✨',
   request_no: 'Oi, {primeiro_nome}! Recebi seu pedido para {data} às {hora}, mas esse horário acabou de ser preenchido. 😕\nPosso te oferecer outro horário? Me diga qual dia fica melhor. 💖'
 };
-const TPL_NAMES = { confirm: 'Confirmação de horário', remind: 'Lembrete da véspera', thanks: 'Pós-atendimento / avaliação', birthday: 'Aniversário', maintenance: 'Manutenção chegando', comeback: 'Cliente sumida', waitlist: 'Vaga da lista de espera', deposit: 'Cobrança de sinal (Pix)', noshow: 'Falta (no-show)', request_ok: 'Pedido online aceito', request_no: 'Pedido online recusado' };
+const TPL_NAMES = { aftercare: 'Cuidados pós-atendimento', followup: 'Acompanhamento (como estão as unhas?)', confirm: 'Confirmação de horário', remind: 'Lembrete da véspera', thanks: 'Pós-atendimento / avaliação', birthday: 'Aniversário', maintenance: 'Manutenção chegando', comeback: 'Cliente sumida', waitlist: 'Vaga da lista de espera', deposit: 'Cobrança de sinal (Pix)', noshow: 'Falta (no-show)', request_ok: 'Pedido online aceito', request_no: 'Pedido online recusado' };
 const ANAM_Q = [
   ['alergia', 'Tem alergia a algum produto (acetona, acrílico, gel, látex, esmalte)?'],
   ['diabetes', 'É diabética?'],
@@ -133,7 +135,7 @@ function defaultState() {
       hours: { 0: null, 1: ['08:00', '18:00'], 2: ['08:00', '18:00'], 3: ['08:00', '18:00'], 4: ['08:00', '18:00'], 5: ['08:00', '18:00'], 6: ['08:00', '13:00'] },
       lunch: ['12:00', '13:00'], buffer: 15, step: 30, minAdvH: 3, maxDays: 45, depositPct: 0,
       loyalty: { on: true, every: 10, reward: 'uma esmaltação em gel grátis' },
-      goalRev: 0, goalCount: 0, slug: '', bookingOn: true, missedDays: 60, remindHour: '18:00', theme: 'auto', u: 0
+      goalRev: 0, goalCount: 0, slug: '', bookingOn: true, missedDays: 60, remindHour: '18:00', warrantyDays: 7, followDays: 3, theme: 'auto', u: 0
     },
     tpl: Object.assign({ u: 0 }, DEFAULT_TPL),
     services: [
@@ -144,10 +146,10 @@ function defaultState() {
       svc('Nail art (por unha)', 'Nail art', 10, 10, '#d39a2c', 0, 'Decoração por unha: francesinha, pedrarias, encapsulada, desenhos.'),
       svc('Remoção de gel', 'Outros', 40, 40, '#6b6b6b', 0, 'Remoção completa com cuidado da unha natural.')
     ].map(s => (s.u = 0, s)),
-    clients: [], appts: [], tx: [], products: [], pkgs: [], cpkgs: [], wait: [], photos: [], staff: []
+    clients: [], appts: [], tx: [], products: [], pkgs: [], cpkgs: [], wait: [], photos: [], staff: [], issues: []
   };
 }
-const ARRS = ['services', 'clients', 'appts', 'tx', 'products', 'pkgs', 'cpkgs', 'wait', 'photos', 'staff'];
+const ARRS = ['services', 'clients', 'appts', 'tx', 'products', 'pkgs', 'cpkgs', 'wait', 'photos', 'staff', 'issues'];
 const OBJS = ['studio', 'cfg', 'tpl'];
 let S = defaultState();
 
@@ -281,7 +283,9 @@ function apptVars(a) {
     nome: c.name, primeiro_nome: firstName(c.name), data: fmtD(a.date), dia_semana: WDL[parseD(a.date).getDay()], hora: a.start,
     servico: apptTitle(a), valor: money(apptTotal(a)), sinal: money(dep),
     pix_copia_cola: pixPayload({ key: S.studio.pixKey, name: S.studio.pixName, city: S.studio.pixCity, amount: dep, txid: 'SINAL' + a.id.slice(-6) }) || '(cadastre sua chave Pix em Configurações)',
-    ultima_visita: c.id ? fmtD(lastVisit(c.id) || '') : ''
+    ultima_visita: c.id ? fmtD(lastVisit(c.id) || '') : '',
+    retorno: (() => { const rd = Math.max(0, ...apptSvcs(a).map(s => Number(s.returnDays || 0))); return rd ? fmtD(addDays(a.date, rd)) : 'quando quiser'; })(),
+    dias: String(Math.max(0, diffDays(a.date, today())))
   };
 }
 
@@ -289,6 +293,17 @@ function apptVars(a) {
 const STATUS = { agendado: ['Agendado', 'info'], confirmado: ['Confirmado', 'ok'], concluido: ['Concluído', 'rose'], faltou: ['Faltou', 'bad'], cancelado: ['Cancelado', ''] };
 const PAY = { pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito', pacote: 'Pacote', outro: 'Outro' };
 const EXP_CATS = ['Materiais', 'Aluguel', 'Energia/Água', 'Internet/Telefone', 'Cursos', 'Marketing', 'Equipamentos', 'Transporte', 'Impostos/MEI', 'Taxas de cartão', 'Outros'];
+const SHAPES = ['Amendoado', 'Quadrado', 'Square redondo', 'Bailarina', 'Stiletto', 'Redondo', 'Oval', 'Natural'];
+const LENGTHS = ['Curta', 'Média', 'Longa', 'Extra longa'];
+const TECHS = ['Tips + gel', 'Molde F1', 'Fibra de vidro', 'Banho de gel', 'Esmaltação em gel', 'Esmaltação comum', 'Blindagem', 'Acrílico'];
+function techLine(t) { if (!t) return ''; return [t.technique, t.shape, t.length, t.color && ('cor ' + t.color), t.brand, t.art && ('arte: ' + t.art)].filter(Boolean).join(' · '); }
+function lastDone(cid, exceptId) { return clientAppts(cid).find(a => a.status === 'concluido' && a.id !== exceptId) || null; }
+function avgRating(cid) { const r = clientAppts(cid).map(a => a.rating).filter(Boolean); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0; }
+const ISSUE_TYPES = ['Descolamento', 'Quebra', 'Lascou / trincou', 'Infiltração / levantamento', 'Esmalte manchado / desbotado', 'Alergia / irritação', 'Unha natural danificada', 'Outro'];
+const ISSUE_ST = { pendente: ['Pendente', 'warn'], agendado: ['Reparo agendado', 'info'], resolvido: ['Resolvido', 'ok'] };
+function issueDays(i) { const a = i.apptId ? byId('appts', i.apptId) : null; return a ? diffDays(a.date, i.date) : null; }
+function issueWarranty(i) { const d = issueDays(i); return d != null && d <= Number(S.cfg.warrantyDays || 0); }
+function doneAppts(cid) { return clientAppts(cid).filter(a => a.status === 'concluido'); }
 const ORIGINS = ['Instagram', 'Indicação', 'WhatsApp', 'Google', 'Passou na frente', 'Link de agendamento', 'Outro'];
 function apptSvcs(a) { return (a.serviceIds || []).map(id => byId('services', id) || (S.services.find(s => s.id === id))).filter(Boolean); }
 function apptTitle(a) { if (a.kind === 'block') return a.blockLabel || 'Bloqueado'; const s = apptSvcs(a); return a.title || (s.length ? s.map(x => x.name).join(' + ') : 'Atendimento'); }

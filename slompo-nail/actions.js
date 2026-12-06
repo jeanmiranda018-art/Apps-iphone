@@ -120,9 +120,12 @@ function openAppt(id) {
   if (a.kind === 'block') return openModal('Horário bloqueado', `<p><b>${esc(apptTitle(a))}</b><br>${fmtDL(a.date)} · ${a.start}–${apptEnd(a)}</p><div class="formacts"><button class="btn danger" data-act="delAppt" data-id="${a.id}">${ic('trash')} Desbloquear</button><button class="btn" data-act="editBlock" data-id="${a.id}">${ic('edit')} Editar</button></div>`);
   const c = byId('clients', a.clientId); const st = STATUS[a.status] || STATUS.agendado; const active = ['agendado', 'confirmado'].includes(a.status);
   const cp = a.pkgUse ? byId('cpkgs', a.pkgUse) : null;
+  const prev = c ? lastDone(c.id, a.id) : null; const prevPh = prev ? L('photos').filter(p => p.apptId === prev.id && !p.issueId)[0] : null; const openIss = c ? L('issues').filter(i => i.clientId === c.id && i.status !== 'resolvido') : [];
+  const brief = c && a.status !== 'concluido' ? `<div class="card flat" style="margin-bottom:12px;background:var(--roseSoft)"><b class="small" style="display:block;margin-bottom:6px">💡 Antes de atender</b>${prev ? `<div class="row" style="align-items:flex-start">${prevPh ? `<button class="ph" data-act="viewPhoto" data-id="${prevPh.id}" style="width:64px;height:64px;border-radius:12px;overflow:hidden;border:0;padding:0;flex-shrink:0"><img data-ph="${prevPh.id}" src="${photoSrc(prevPh)}" alt="" style="width:100%;height:100%;object-fit:cover"></button>` : ''}<div class="small"><b>Última vez (${fmtD(prev.date)}, há ${diffDays(prev.date, a.date)} dias):</b> ${esc(apptTitle(prev))}${prev.tech && techLine(prev.tech) ? '<br>🎨 ' + esc(techLine(prev.tech)) : ''}${prev.rating ? '<br>' + '★'.repeat(prev.rating) : ''}</div></div>` : '<div class="small">Primeira vez com você 🎉 — capriche nas boas-vindas e preencha a anamnese.</div>'}
+    ${openIss.length ? `<div class="small" style="margin-top:6px;color:var(--warn)">⚠️ Ocorrência pendente: ${openIss.map(i => esc(i.type)).join(', ')}</div>` : ''}${c.talk ? `<div class="small" style="margin-top:6px">💬 ${esc(c.talk)}</div>` : ''}<div class="row wrap" style="gap:6px;margin-top:6px">${anamStatus(c)}</div></div>` : '';
   openModal(esc((c && c.name) || a.clientName || 'Atendimento'), `
     <div class="row" style="margin-bottom:12px"><span class="pill ${st[1]}">${st[0]}</span>${a.source === 'online' ? '<span class="pill info">pelo link</span>' : ''}${c && hasAnamAlert(c) ? `<span class="pill warn">${ic('alert')} anamnese com alerta</span>` : ''}</div>
-    <div class="card flat" style="margin-bottom:12px"><dl class="kv"><dt>Quando</dt><dd class="cap">${fmtDL(a.date)}</dd><dt>Horário</dt><dd>${a.start}–${apptEnd(a)} (${a.dur} min)</dd><dt>Serviço</dt><dd>${esc(apptTitle(a))}</dd><dt>Valor</dt><dd>${money(apptTotal(a))}${a.discount ? ` <span class="faint small">(−${money(a.discount)})</span>` : ''}</dd>${a.deposit ? `<dt>Sinal</dt><dd>${money(a.deposit)} ${a.depositPaid ? '<span class="pill ok">pago</span>' : '<span class="pill warn">pendente</span>'}</dd>` : ''}${cp ? `<dt>Pacote</dt><dd>${esc(cp.name)}</dd>` : ''}${a.pay ? `<dt>Recebido</dt><dd>${money(a.pay.amount)} · ${PAY[a.pay.method] || ''}</dd>` : ''}${a.fee ? `<dt>Multa</dt><dd>${money(a.fee)} ${a.feePaid ? '<span class="pill ok">paga</span>' : '<span class="pill bad">pendente</span>'}</dd>` : ''}${a.rating ? `<dt>Avaliação</dt><dd>${'★'.repeat(a.rating)}</dd>` : ''}${c && c.phone ? `<dt>WhatsApp</dt><dd>${fmtPhone(c.phone)}</dd>` : ''}</dl>${a.notes ? `<div class="small" style="margin-top:10px;white-space:pre-wrap">📝 ${esc(a.notes)}</div>` : ''}${c && c.prefs ? `<div class="small muted" style="margin-top:6px;white-space:pre-wrap">💖 ${esc(c.prefs)}</div>` : ''}</div>
+    ${brief}<div class="card flat" style="margin-bottom:12px"><dl class="kv"><dt>Quando</dt><dd class="cap">${fmtDL(a.date)}</dd><dt>Horário</dt><dd>${a.start}–${apptEnd(a)} (${a.dur} min)</dd><dt>Serviço</dt><dd>${esc(apptTitle(a))}</dd><dt>Valor</dt><dd>${money(apptTotal(a))}${a.discount ? ` <span class="faint small">(−${money(a.discount)})</span>` : ''}</dd>${a.deposit ? `<dt>Sinal</dt><dd>${money(a.deposit)} ${a.depositPaid ? '<span class="pill ok">pago</span>' : '<span class="pill warn">pendente</span>'}</dd>` : ''}${cp ? `<dt>Pacote</dt><dd>${esc(cp.name)}</dd>` : ''}${a.pay ? `<dt>Recebido</dt><dd>${money(a.pay.amount)} · ${PAY[a.pay.method] || ''}</dd>` : ''}${a.fee ? `<dt>Multa</dt><dd>${money(a.fee)} ${a.feePaid ? '<span class="pill ok">paga</span>' : '<span class="pill bad">pendente</span>'}</dd>` : ''}${a.rating ? `<dt>Avaliação</dt><dd>${'★'.repeat(a.rating)}</dd>` : ''}${a.tech && techLine(a.tech) ? `<dt>Ficha técnica</dt><dd>${esc(techLine(a.tech))}</dd>` : ''}${c && c.phone ? `<dt>WhatsApp</dt><dd>${fmtPhone(c.phone)}</dd>` : ''}</dl>${a.notes ? `<div class="small" style="margin-top:10px;white-space:pre-wrap">📝 ${esc(a.notes)}</div>` : ''}${c && c.prefs ? `<div class="small muted" style="margin-top:6px;white-space:pre-wrap">💖 ${esc(c.prefs)}</div>` : ''}</div>
     ${active ? `<button class="btn rose block" data-act="concludeAppt" data-id="${a.id}">${ic('check')} Concluir e receber</button>` : ''}
     <div class="grid g2" style="margin-top:10px">
       ${c && c.phone ? `<button class="btn wa" data-act="waAppt" data-id="${a.id}" data-tpl="confirm" data-mark="confirmSentAt">${ic('wa')} Confirmação</button><button class="btn wa" data-act="waAppt" data-id="${a.id}" data-tpl="remind" data-mark="remindedAt">${ic('bell')} Lembrete</button>` : ''}
@@ -136,7 +139,7 @@ function openAppt(id) {
       ${c ? `<a class="btn" href="#/cliente/${c.id}" data-act="closeAll">${ic('users')} Ficha da cliente</a>` : ''}
       ${a.status === 'concluido' ? `<label class="btn">${ic('image')} Fotos<input type="file" accept="image/*" multiple hidden data-upload="appt" data-appt="${a.id}" data-client="${a.clientId}"></label>` : ''}
     </div>
-    ${(() => { const ph = L('photos').filter(p => p.apptId === a.id); return ph.length ? `<div class="photos" style="margin-top:12px">${ph.map(p => `<button class="ph" data-act="viewPhoto" data-id="${p.id}"><img data-ph="${p.id}" src="${photoSrc(p)}" alt=""></button>`).join('')}</div>` : ''; })()}`);
+    ${(() => { const ph = L('photos').filter(p => p.apptId === a.id && !p.issueId); const ni = L('issues').filter(i => i.apptId === a.id).length; return (ni ? `<div class="warnbox" style="margin-top:12px">${ic('alert')} ${ni} ocorrência(s) registrada(s) depois deste atendimento</div>` : '') + (ph.length ? `<div class="photos" style="margin-top:12px">${ph.map(p => `<button class="ph" data-act="viewPhoto" data-id="${p.id}"><img data-ph="${p.id}" src="${photoSrc(p)}" alt=""></button>`).join('')}</div>` : ''); })()}`);
 }
 
 /* ---------- concluir ---------- */
@@ -151,23 +154,29 @@ function openConclude(id) {
     <div class="f2"><label class="field"><span>Valor total recebido (R$)</span><input class="input" name="amount" inputmode="decimal" value="${a.pkgUse ? 0 : total}" required></label><label class="field"><span>Forma de pagamento</span><select class="input" name="method">${Object.entries(PAY).map(([k, t]) => `<option value="${k}" ${(a.pkgUse ? 'pacote' : 'pix') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
     ${a.deposit && a.depositPaid ? `<div class="infobox">O valor total inclui o sinal de ${money(a.deposit)} já pago. Falta receber ${money(Math.max(0, total - a.deposit))}.</div>` : ''}
     <label class="field"><span>Avaliação da cliente (opcional)</span><div class="seg" id="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="star" data-n="${n}">${'★'.repeat(n)}</button>`).join('')}</div><input type="hidden" name="rating" value=""></label>
-    <label class="field"><span>Anotações do atendimento</span><textarea class="input" name="notes" placeholder="Cor usada, formato, produtos…">${esc(a.notes || '')}</textarea></label>
+    ${(() => { const t = a.tech || (c && (lastDone(c.id, a.id) || {}).tech) || {}; const sel = (n, opts, v) => `<select class="input" name="${n}"><option value=""></option>${opts.map(o => `<option ${v === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+      return `<div class="section-t" style="margin-top:6px">Ficha técnica ${a.tech ? '' : (t.shape || t.color ? '<span class="tiny" style="text-transform:none;letter-spacing:0">(preenchida com a última vez)</span>' : '')}</div>
+      <div class="f2"><label class="field"><span>Técnica</span>${sel('t_technique', TECHS, t.technique)}</label><label class="field"><span>Formato</span>${sel('t_shape', SHAPES, t.shape)}</label></div>
+      <div class="f2"><label class="field"><span>Comprimento</span>${sel('t_length', LENGTHS, t.length)}</label><label class="field"><span>Cor / código</span><input class="input" name="t_color" value="${esc(t.color || '')}" placeholder="Ex.: nude 23"></label></div>
+      <div class="f2"><label class="field"><span>Marca / produto</span><input class="input" name="t_brand" value="${esc(t.brand || '')}"></label><label class="field"><span>Nail art feita</span><input class="input" name="t_art" value="${esc(a.tech ? (t.art || '') : '')}" placeholder="Ex.: francesinha, 2 pedrarias"></label></div>
+      <div class="f2"><label class="field"><span>Tempo real (min)</span><input class="input" type="number" name="t_real" value="${a.tech && a.tech.realMin || a.dur}"></label><label class="field"><span>Atraso da cliente (min)</span><input class="input" type="number" name="t_late" min="0" value="${a.tech && a.tech.late || ''}" placeholder="0"></label></div>`; })()}
+    <label class="field"><span>Anotações do atendimento</span><textarea class="input" name="notes" placeholder="Observações, produtos, o que conversaram…">${esc(a.notes || '')}</textarea></label>
     <label class="field"><span>Fotos do trabalho</span><input class="input" type="file" name="photos" accept="image/*" multiple></label>
     <label class="check"><input type="checkbox" name="portfolio" checked> Colocar as fotos no portfólio</label>
-    ${c && c.phone ? `<label class="check"><input type="checkbox" name="thanks" checked> Abrir WhatsApp com mensagem de agradecimento</label>` : ''}
+    ${c && c.phone ? `<label class="field"><span>Ao concluir, abrir WhatsApp com</span><select class="input" name="msg"><option value="aftercare">Cuidados pós-atendimento</option><option value="thanks">Agradecimento + pedido de avaliação</option><option value="">Nada</option></select></label>` : ''}
     <div class="formacts"><button type="button" class="btn" data-act="close">Voltar</button><button class="btn rose">${ic('check')} Concluir</button></div></form>`);
 }
 async function saveConclude(f) {
   const a = byId('appts', f.dataset.id); const v = fd(f); const c = byId('clients', a.clientId);
   const pk = v.pkgUse ? byId('cpkgs', v.pkgUse) : null;
   if (pk && !(a.pkgCounted && a.pkgUse === pk.id)) { pk.used = Math.min(pk.total, pk.used + 1); upsert('cpkgs', pk); a.pkgCounted = true; }
-  Object.assign(a, { status: 'concluido', pay: { amount: num(v.amount), method: pk ? 'pacote' : v.method, at: today() }, rating: Number(v.rating || 0) || a.rating || 0, notes: v.notes || '', pkgUse: pk ? pk.id : a.pkgUse, loyaltyUsed: !!v.loyalty || a.loyaltyUsed });
+  Object.assign(a, { status: 'concluido', pay: { amount: num(v.amount), method: pk ? 'pacote' : v.method, at: today() }, rating: Number(v.rating || 0) || a.rating || 0, notes: v.notes || '', pkgUse: pk ? pk.id : a.pkgUse, loyaltyUsed: !!v.loyalty || a.loyaltyUsed, tech: { technique: v.t_technique || '', shape: v.t_shape || '', length: v.t_length || '', color: v.t_color || '', brand: v.t_brand || '', art: v.t_art || '', realMin: Number(v.t_real || 0), late: Number(v.t_late || 0) } });
   if (a.deposit && !a.depositPaid) { a.depositPaid = true; a.depositAt = today(); }
   upsert('appts', a);
   const files = f.elements.photos.files;
   if (files && files.length) { toast('Salvando fotos…'); for (const file of files) { try { await addPhoto(file, { clientId: a.clientId, apptId: a.id, portfolio: !!v.portfolio, date: a.date }); } catch (e) { console.error(e); } } }
   closeModal(true); commit('Atendimento concluído 💅');
-  if (v.thanks && c) openWa(c.phone, fillTpl('thanks', apptVars(a)));
+  if (v.msg && c) openWa(c.phone, fillTpl(v.msg, apptVars(a)));
 }
 
 /* ---------- bloqueio ---------- */
@@ -192,6 +201,7 @@ function clientForm(c, isNew) {
     <div class="f2"><label class="field"><span>Instagram</span><input class="input" name="insta" value="${esc(c.insta || '')}" placeholder="@"></label><label class="field"><span>E-mail</span><input class="input" type="email" name="email" value="${esc(c.email || '')}"></label></div>
     <div class="f2"><label class="field"><span>Como conheceu</span><select class="input" name="origin"><option value=""></option>${ORIGINS.map(o => `<option ${c.origin === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label><label class="field"><span>Etiquetas (vírgula)</span><input class="input" name="tags" value="${esc((c.tags || []).join(', '))}" placeholder="noiva, alongamento…"></label></div>
     <label class="field"><span>Preferências (formato, comprimento, cores…)</span><textarea class="input" name="prefs">${esc(c.prefs || '')}</textarea></label>
+    <label class="field"><span>Para lembrar na conversa (filhos, trabalho, viagem, gostos…)</span><textarea class="input" name="talk" placeholder="Ex.: casamento da irmã em março; tem um gato chamado Tom">${esc(c.talk || '')}</textarea></label>
     <label class="field"><span>Observações</span><textarea class="input" name="notes">${esc(c.notes || '')}</textarea></label>
     <label class="check"><input type="checkbox" name="vip" ${c.vip ? 'checked' : ''}> Cliente VIP ⭐</label>
     <div class="formacts">${isNew ? '' : `<button type="button" class="btn danger" data-act="delClient" data-id="${c.id}">${ic('trash')}</button>`}<button class="btn pri">Salvar</button></div></form>`;
@@ -199,7 +209,7 @@ function clientForm(c, isNew) {
 function saveClient(f) {
   const v = fd(f); const old = byId('clients', f.dataset.id) || { createdAt: today() };
   const phoneDup = v.phone && L('clients').find(c => c.id !== f.dataset.id && digits(c.phone).slice(-9) === digits(v.phone).slice(-9) && digits(v.phone).length >= 8);
-  const c = upsert('clients', Object.assign({}, old, { id: f.dataset.id, name: v.name.trim(), phone: v.phone || '', birth: v.birth || '', insta: (v.insta || '').replace(/^@/, ''), email: v.email || '', origin: v.origin || '', tags: (v.tags || '').split(',').map(s => s.trim()).filter(Boolean), prefs: v.prefs || '', notes: v.notes || '', vip: !!v.vip }));
+  const c = upsert('clients', Object.assign({}, old, { id: f.dataset.id, name: v.name.trim(), phone: v.phone || '', birth: v.birth || '', insta: (v.insta || '').replace(/^@/, ''), email: v.email || '', origin: v.origin || '', tags: (v.tags || '').split(',').map(s => s.trim()).filter(Boolean), prefs: v.prefs || '', notes: v.notes || '', talk: v.talk || '', vip: !!v.vip }));
   closeModal(true); commit(phoneDup ? 'Salvo — atenção: ' + phoneDup.name + ' tem o mesmo telefone' : 'Cliente salva');
   if (f.dataset.new) go('#/cliente/' + c.id);
 }
@@ -221,6 +231,40 @@ function setupSig(cv, existing) {
   cv.addEventListener('pointerdown', e => { drawing = true; cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); e.preventDefault(); });
   cv.addEventListener('pointermove', e => { if (!drawing) return; ctx.lineTo(...pos(e)); ctx.stroke(); cv.dataset.dirty = '1'; e.preventDefault(); });
   cv.addEventListener('pointerup', () => drawing = false); cv.addEventListener('pointercancel', () => drawing = false);
+}
+
+/* ---------- fotos da unha feita ---------- */
+function apptOptions(cid, sel) { return doneAppts(cid).map(a => `<option value="${a.id}" data-date="${a.date}" ${sel === a.id ? 'selected' : ''}>${fmtDY(a.date)} — ${esc(apptTitle(a))}</option>`).join(''); }
+function openNailPhotos(cid) {
+  const last = doneAppts(cid)[0];
+  openModal('Foto da unha feita', `<form data-form="nailPhotos" data-client="${cid}">
+    <label class="field"><span>Fotos (pode escolher várias ou tirar na hora)</span><input class="input" type="file" name="files" accept="image/*" multiple required></label>
+    <label class="field"><span>Atendimento</span><select class="input" name="apptId" data-sync-date><option value="">Sem vincular</option>${apptOptions(cid, last && last.id)}</select></label>
+    <div class="f2"><label class="field"><span>Data</span><input class="input" type="date" name="date" value="${last ? last.date : today()}" required></label><label class="field"><span>Momento</span><select class="input" name="stage"><option value="depois">Depois (resultado)</option><option value="antes">Antes</option></select></label></div>
+    <label class="field"><span>Legenda (cor, formato…)</span><input class="input" name="caption" placeholder="Ex.: amendoado nude"></label>
+    <label class="check"><input type="checkbox" name="portfolio"> Também colocar no portfólio</label>
+    <div class="formacts"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">${ic('image')} Salvar fotos</button></div></form>`);
+}
+/* ---------- ocorrências ---------- */
+function openIssue(i, isNew) {
+  const c = byId('clients', i.clientId); const ph = isNew ? [] : L('photos').filter(p => p.issueId === i.id);
+  openModal(isNew ? 'Registrar ocorrência' : 'Ocorrência', `<form data-form="issue" data-id="${i.id}" data-client="${i.clientId}" data-new="${isNew ? 1 : ''}" data-live="issue">
+    <p class="small muted" style="margin-top:0">${esc(c ? c.name : '')}</p>
+    <label class="field"><span>Atendimento em que a unha foi feita</span><select class="input" name="apptId"><option value="">Não vincular</option>${apptOptions(i.clientId, i.apptId)}</select></label>
+    <div class="f2"><label class="field"><span>Quando percebeu o problema</span><input class="input" type="date" name="date" value="${i.date}" required></label><label class="field"><span>O que aconteceu</span><select class="input" name="type">${ISSUE_TYPES.map(t => `<option ${i.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <div id="issinfo"></div>
+    <label class="field"><span>Qual(is) unha(s)</span><input class="input" name="nail" value="${esc(i.nail || '')}" placeholder="Ex.: anelar da mão direita"></label>
+    <label class="field"><span>Descrição</span><textarea class="input" name="desc" placeholder="Como aconteceu, o que a cliente contou…">${esc(i.desc || '')}</textarea></label>
+    ${ph.length ? `<div class="field"><span>Fotos já salvas</span>${photoGrid(ph)}</div>` : ''}
+    <label class="field"><span>${ph.length ? 'Adicionar mais fotos' : 'Fotos do problema'}</span><input class="input" type="file" name="files" accept="image/*" multiple></label>
+    <div class="f2"><label class="field"><span>Situação</span><select class="input" name="status">${Object.entries(ISSUE_ST).map(([k, [t]]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="field"><span>Como foi resolvido</span><input class="input" name="resolution" value="${esc(i.resolution || '')}" placeholder="Ex.: reparo grátis"></label></div>
+    <div class="formacts">${isNew ? '' : `<button type="button" class="btn danger" data-act="delIssue" data-id="${i.id}">${ic('trash')}</button>`}<button class="btn pri">Salvar ocorrência</button></div></form>`, { after: el => liveIssue($('form', el)) });
+}
+function liveIssue(f) {
+  const a = f.elements.apptId.value ? byId('appts', f.elements.apptId.value) : null; const box = $('#issinfo', f);
+  if (!a || !f.elements.date.value) { box.innerHTML = ''; return; }
+  const d = diffDays(a.date, f.elements.date.value); const w = Number(S.cfg.warrantyDays || 0);
+  box.innerHTML = d < 0 ? `<div class="warnbox">A data do problema é anterior ao atendimento.</div>` : `<div class="${d <= w ? 'okbox' : 'infobox'}">${ic('clock')} Aconteceu <b>${d} dia(s)</b> depois do atendimento de ${fmtD(a.date)} — ${d <= w ? `dentro da garantia de ${w} dia(s)` : `fora da garantia de ${w} dia(s)`}.</div>`;
 }
 
 /* ---------- serviços ---------- */
@@ -318,7 +362,7 @@ function openReceipt(id) {
 function viewPhoto(id) {
   const p = byId('photos', id); if (!p) return; const c = byId('clients', p.clientId);
   openModal('Foto', `<div class="viewer"><img data-ph="${p.id}" src="${photoSrc(p)}" alt=""></div><p class="small muted">${fmtDY(p.date)}${c ? ' · ' + esc(c.name) : ''}</p>
-    <label class="check"><input type="checkbox" data-act="togglePortfolio" data-id="${p.id}" ${p.portfolio ? 'checked' : ''}> Mostrar no portfólio</label>
+    ${p.issueId ? '<span class="pill warn">foto de ocorrência</span>' : `<label class="check"><input type="checkbox" data-act="togglePortfolio" data-id="${p.id}" ${p.portfolio ? 'checked' : ''}> Mostrar no portfólio</label>`}
     <div class="formacts"><button class="btn danger" data-act="delPhoto" data-id="${p.id}">${ic('trash')}</button><button class="btn" data-act="sharePhoto" data-id="${p.id}">${ic('share')} Compartilhar / salvar</button></div>`);
 }
 
@@ -359,6 +403,12 @@ const ACT = {
   sigClear: () => { const cv = $('#sig'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); cv.dataset.dirty = ''; },
   anamnese: d => openAnamnese(d.id),
   viewPhoto: d => viewPhoto(d.id),
+  addNailPhotos: d => openNailPhotos(d.client),
+  repeatLast: d => { const l = lastDone(d.client); if (!l) return; openNewAppt({ client: d.client, svcs: (l.serviceIds || []).filter(id => { const s = byId('services', id); return s && !s.hidden; }), notes: l.tech && techLine(l.tech) ? 'Repetir: ' + techLine(l.tech) : (l.notes || '') }); },
+  editIssue: d => { if (d.id) { const i = byId('issues', d.id); closeModal(true); openIssue(i, false); } else { const last = d.appt ? byId('appts', d.appt) : doneAppts(d.client)[0]; openIssue({ id: uid(), clientId: d.client, apptId: last ? last.id : '', date: today(), type: ISSUE_TYPES[0], status: 'pendente' }, true); } },
+  delIssue: d => confirmBox('Excluir esta ocorrência e as fotos dela?', () => { L('photos').filter(p => p.issueId === d.id).forEach(p => { remove('photos', p.id); IDB.del(p.id, 'photos').catch(() => { }); }); remove('issues', d.id); closeModal(true); commit('Ocorrência excluída'); }, 'Excluir'),
+  issueResolve: d => { const i = byId('issues', d.id); i.status = 'resolvido'; if (!i.resolution) i.resolution = (issueWarranty(i) ? 'Reparo na garantia' : 'Resolvido') + ' em ' + fmtD(today()); upsert('issues', i); commit('Ocorrência resolvida ✓'); },
+  issueRepair: d => { const i = byId('issues', d.id); i.status = 'agendado'; upsert('issues', i); DIRTY = true; saveLocal(); SYNC.schedule(); const mn = L('services').find(s => !s.hidden && /manuten/i.test(s.name)); openNewAppt({ client: i.clientId, svcs: mn ? [mn.id] : [], notes: 'Reparo: ' + i.type + (i.nail ? ' (' + i.nail + ')' : '') + (issueWarranty(i) ? ' — garantia, sem custo' : '') }); },
   togglePortfolio: (d, el) => { const p = byId('photos', d.id); p.portfolio = el.checked; upsert('photos', p); DIRTY = true; saveLocal(); SYNC.schedule(); },
   delPhoto: d => confirmBox('Excluir esta foto?', async () => { const p = byId('photos', d.id); remove('photos', d.id); IDB.del(d.id, 'photos').catch(() => { }); if (SYNC.enabled && p && p.path) SYNC.sb.storage.from('comprovantes').remove([p.path]).catch(() => { }); closeModal(true); commit('Foto excluída'); }, 'Excluir'),
   sharePhoto: async d => { const p = byId('photos', d.id); const b = await photoBlob(p); if (!b) return toast('Foto indisponível', true); const file = new File([b], 'slompo-' + p.date + '.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: S.studio.name }); } catch (e) { } } else downloadBlob(b, file.name); },
@@ -419,6 +469,19 @@ const FORMS = {
   block: f => saveBlock(f),
   client: f => saveClient(f),
   anam: f => { const c = byId('clients', f.dataset.id); const v = fd(f); const cv = $('#sig', f); const sig = cv.dataset.dirty ? cv.toDataURL('image/png') : ''; c.anam = Object.assign({}, v, { sig, date: today() }); upsert('clients', c); closeModal(true); commit('Ficha salva ✓'); },
+  nailPhotos: async f => {
+    const v = fd(f); const files = [...f.elements.files.files]; if (!files.length) return toast('Escolha pelo menos uma foto', true);
+    const b = $('button.pri', f); b.disabled = true; b.textContent = 'Salvando…';
+    for (const file of files) { try { await addPhoto(file, { clientId: f.dataset.client, apptId: v.apptId || '', date: v.date || today(), caption: v.caption || '', stage: v.stage || 'depois', portfolio: !!v.portfolio && v.stage !== 'antes' }); } catch (e) { console.error(e); toast('Não foi possível ler uma das fotos', true); } }
+    closeModal(true); commit(files.length + ' foto(s) salva(s) na ficha ✓');
+  },
+  issue: async f => {
+    const v = fd(f); const old = byId('issues', f.dataset.id) || {};
+    const i = upsert('issues', Object.assign({}, old, { id: f.dataset.id, clientId: f.dataset.client, apptId: v.apptId || '', date: v.date, type: v.type, nail: v.nail || '', desc: v.desc || '', status: v.status, resolution: v.resolution || '', createdAt: old.createdAt || today() }));
+    const files = [...f.elements.files.files];
+    if (files.length) { const b = $('button.pri', f); b.disabled = true; b.textContent = 'Salvando fotos…'; for (const file of files) { try { await addPhoto(file, { clientId: i.clientId, apptId: i.apptId, issueId: i.id, date: i.date, portfolio: false }); } catch (e) { console.error(e); } } }
+    closeModal(true); commit(f.dataset.new ? 'Ocorrência registrada' : 'Ocorrência salva');
+  },
   noshow: f => { const a = byId('appts', f.dataset.id); const v = fd(f); a.status = 'faltou'; a.fee = num(v.fee); a.feePaid = false; if (a.depositPaid && !v.keep) a.depositRefunded = true; upsert('appts', a); closeModal(true); commit('Falta registrada'); const c = byId('clients', a.clientId); if (v.msg && c && c.phone) openWa(c.phone, fillTpl('noshow', apptVars(a))); },
   cancel: f => {
     const a = byId('appts', f.dataset.id); const v = fd(f); a.status = 'cancelado'; a.cancelReason = v.reason || ''; if (a.depositPaid && !v.keep) a.depositRefunded = true; if (a.depositPaid && !v.keep) a.depositPaid = false; upsert('appts', a); closeModal(true); commit('Horário cancelado');
@@ -441,7 +504,7 @@ const FORMS = {
   tpl: f => { S.tpl[f.dataset.k] = fd(f).text; touch('tpl'); closeModal(); commit('Mensagem salva'); },
   loyalty: f => { const v = fd(f); S.cfg.loyalty = { on: !!v.on, every: Math.max(2, Number(v.every || 10)), reward: v.reward || '' }; touch('cfg'); commit('Fidelidade salva'); },
   studio: f => { const v = fd(f); Object.assign(S.studio, { name: v.name, pro: v.pro, whats: v.whats, insta: (v.insta || '').replace(/^@/, ''), review: v.review, address: v.address, policy: v.policy, pixType: v.pixType, pixKey: v.pixKey.trim(), pixName: v.pixName, pixCity: v.pixCity }); touch('studio'); commit('Estúdio salvo ✓'); },
-  hours: f => { const v = fd(f); const h = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) h[d] = v['on' + d] ? [v['s' + d], v['e' + d]] : null; Object.assign(S.cfg, { hours: h, lunch: v.lunchOn ? [v.ls, v.le] : null, buffer: Number(v.buffer || 0), step: Number(v.step || 30), minAdvH: Number(v.minAdvH || 0), maxDays: Number(v.maxDays || 45), depositPct: Number(v.depositPct || 0), missedDays: Number(v.missedDays || 60), remindHour: v.remindHour || '18:00' }); touch('cfg'); commit('Horários salvos ✓'); },
+  hours: f => { const v = fd(f); const h = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) h[d] = v['on' + d] ? [v['s' + d], v['e' + d]] : null; Object.assign(S.cfg, { hours: h, lunch: v.lunchOn ? [v.ls, v.le] : null, buffer: Number(v.buffer || 0), step: Number(v.step || 30), minAdvH: Number(v.minAdvH || 0), maxDays: Number(v.maxDays || 45), depositPct: Number(v.depositPct || 0), missedDays: Number(v.missedDays || 60), remindHour: v.remindHour || '18:00', warrantyDays: Number(v.warrantyDays || 0), followDays: Number(v.followDays || 3) }); touch('cfg'); commit('Horários salvos ✓'); },
   slug: f => { const v = fd(f); const s = slugify(v.slug); if (s.length < 3) return toast('Use pelo menos 3 letras', true); S.cfg.slug = s; S.cfg.bookingOn = !!v.on; touch('cfg'); SYNC.bookingDb = SYNC.bookingDb === false ? false : null; commit('Link salvo ✓'); },
   authLogin: async f => { const v = fd(f); const b = $('button.pri', f); b.disabled = true; const { data, error } = await SYNC.sb.auth.signInWithPassword({ email: v.email.trim(), password: v.pass }); b.disabled = false; if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } SYNC.user = data.user; await afterLogin(); },
   authSignup: async f => { const v = fd(f); const { data, error } = await SYNC.sb.auth.signUp({ email: v.email.trim(), password: v.pass, options: { emailRedirectTo: APP_URL } }); if (error) { V.authMsg = authErr(error); V.authErr = true; return render(); } if (data.session) { SYNC.user = data.user; await afterLogin(); } else { AUTH_MODE = 'login'; V.authMsg = 'Conta criada! Abra o e-mail de confirmação, toque no link e volte aqui para entrar.'; V.authErr = false; render(); } },
@@ -480,9 +543,12 @@ document.addEventListener('input', e => {
   const lf = t.closest('[data-live]');
   if (lf && lf.dataset.live === 'appt') liveAppt(lf, e);
   if (lf && lf.dataset.live === 'calc') liveCalc(lf);
+  if (lf && lf.dataset.live === 'issue') liveIssue(lf);
 });
 document.addEventListener('change', e => {
   const t = e.target; const lf = t.closest('[data-live]'); if (lf && lf.dataset.live === 'appt') liveAppt(lf, e);
+  if (lf && lf.dataset.live === 'issue') liveIssue(lf);
+  if (t.dataset.syncDate !== undefined) { const o = t.selectedOptions[0]; if (o && o.dataset.date) t.form.elements.date.value = o.dataset.date; }
   if (t.dataset.upload) handleUpload(t);
 });
 document.addEventListener('mousedown', e => { const p = e.target.closest('[data-pick]'); if (p) e.preventDefault(); });
