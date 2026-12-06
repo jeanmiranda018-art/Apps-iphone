@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141010">
+<meta name="format-detection" content="telephone=no">
+<title>Agendar horário</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+  .bk{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 0px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+  .bkhead{background:#141010;color:#f6ece7;margin:0 -16px 18px;padding:calc(env(safe-area-inset-top) + 28px) 22px 26px;text-align:center;position:relative;overflow:hidden;border-radius:0 0 26px 26px}
+  .bkhead::after{content:"";position:absolute;inset:0;background:radial-gradient(110% 90% at 100% 0%,rgba(217,167,150,.35),transparent 60%);pointer-events:none}
+  .bkhead img{width:74px;height:74px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .bkhead h1{font-family:var(--serif);font-weight:600;font-size:32px;margin-top:10px}
+  .bkhead p{margin:4px 0 0;color:#d8c3bb;font-size:14px}
+  .step{margin-bottom:18px}
+  .step h2{font-size:17px;margin:0 2px 10px;display:flex;align-items:center;gap:8px}
+  .step h2 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#22140f;display:grid;place-items:center;font-size:13px}
+  .svc{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px;cursor:pointer}
+  .svc input{width:20px;height:20px;accent-color:var(--rose);margin-top:2px;flex-shrink:0}
+  .svc:has(input:checked){border-color:var(--rose);background:var(--roseSoft)}
+  .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .times button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:650;cursor:pointer}
+  .times button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .sum{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px)}
+  .sum .btn{white-space:normal;line-height:1.25;padding:8px 14px;font-size:16px!important}
+  .done{text-align:center;padding:30px 10px}
+  .done .big{font-size:56px}
+</style>
+</head>
+<body>
+<div class="bk" id="bk"><div class="empty" style="padding-top:120px">Carregando…</div></div>
+<div id="toast"></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+const toHM = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+const money = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], WDL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const digits = s => String(s || '').replace(/\D/g, '');
+function toast(m, err) { const t = $('#toast'); t.innerHTML = `<div class="${err ? 'err' : ''}">${esc(m)}</div>`; setTimeout(() => t.innerHTML = '', 3200); }
+
+const params = new URLSearchParams(location.search); const SLUG = params.get('p');
+let D = null, LIVE = false, SB = null;
+const ST = { svcs: [], date: null, time: null };
+
+async function load() {
+  const cfg = window.SLOMPO_CONFIG || {};
+  if (SLUG && cfg.url && window.supabase) {
+    try {
+      SB = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
+      const { data, error } = await SB.from('nail_booking_pages').select('data,updated_at').eq('slug', SLUG).maybeSingle();
+      if (!error && data && data.data) { D = data.data; LIVE = D.on !== false; }
+    } catch (e) { console.warn(e); }
+  }
+  if (!D) { const m = location.hash.match(/c=([\w-]+)/); if (m) { try { D = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); LIVE = false; } catch (e) { } } }
+  if (!D) { $('#bk').innerHTML = `<div class="empty" style="padding-top:100px"><p style="font-size:40px">💅</p><b>Link de agendamento não encontrado.</b><p class="small">Peça o link atualizado para o estúdio.</p></div>`; return; }
+  if (D.on === false && !LIVE) { D.closed = true; }
+  document.title = 'Agendar — ' + D.name;
+  draw();
+}
+function freeSlots(d, dur) {
+  const h = D.hours && D.hours[parseD(d).getDay()]; if (!h) return [];
+  const step = D.step || 30; const busy = ((D.busy || {})[d] || []).slice();
+  if (D.lunch && D.lunch[0]) busy.push([toMin(D.lunch[0]), toMin(D.lunch[1])]);
+  const now = new Date(); const minTs = now.getTime() + (D.minAdvH || 0) * 3600e3; const out = [];
+  for (let m = toMin(h[0]); m + dur <= toMin(h[1]); m += step) {
+    const dt = parseD(d); dt.setHours(Math.floor(m / 60), m % 60, 0, 0); if (dt.getTime() < minTs) continue;
+    if (!busy.some(([bs, be]) => m < be && bs < m + dur + (D.buffer || 0) && m < be)) out.push(toHM(m));
+  }
+  return out;
+}
+function selSvcs() { return D.services.filter(s => ST.svcs.includes(s.id)); }
+function dur() { return selSvcs().reduce((s, x) => s + x.d, 0); }
+function total() { return selSvcs().reduce((s, x) => s + x.p, 0); }
+function depPct() { return Math.max(D.depositPct || 0, ...selSvcs().map(s => s.dep || 0)); }
+function draw() {
+  const t = ymd(new Date()); const days = []; for (let i = 0; i <= (D.maxDays || 30); i++) { const d = addDays(t, i); if (D.hours && D.hours[parseD(d).getDay()]) days.push(d); }
+  const du = dur(); const slots = ST.date && du ? freeSlots(ST.date, du) : [];
+  if (ST.time && !slots.includes(ST.time)) ST.time = null;
+  const cats = {}; D.services.forEach(s => (cats[s.c || 'Serviços'] = cats[s.c || 'Serviços'] || []).push(s));
+  $('#bk').innerHTML = `<div class="bkhead"><img src="icons/icon-192.png" alt=""><h1>${esc(D.name)}</h1><p>${esc(D.pro || '')}${D.address ? ' · ' + esc(D.address) : ''}</p>${D.insta ? `<p><a href="https://instagram.com/${esc(D.insta)}" target="_blank" style="color:#e9c2b2">@${esc(D.insta)}</a></p>` : ''}</div>
+  ${D.closed ? `<div class="warnbox">O agendamento online está pausado no momento. Fale direto pelo WhatsApp.</div>${D.whats ? `<a class="btn wa block" href="https://wa.me/${D.whats}">Chamar no WhatsApp</a>` : ''}` : `
+  <div class="step"><h2><i>1</i>Escolha o(s) serviço(s)</h2>${Object.entries(cats).map(([c, ss]) => `<div class="section-t" style="margin-top:8px">${esc(c)}</div>${ss.map(s => `<label class="svc"><input type="checkbox" value="${s.id}" ${ST.svcs.includes(s.id) ? 'checked' : ''} data-svc><div class="grow"><b>${esc(s.n)}</b>${s.ds ? `<div class="small muted">${esc(s.ds)}</div>` : ''}<div class="small faint">${s.d} min</div></div><b class="nowrap">${money(s.p)}</b></label>`).join('')}`).join('')}</div>
+  <div class="step"><h2><i>2</i>Escolha o dia</h2><div class="daystrip">${days.map(d => `<button class="${d === ST.date ? 'on' : ''} ${d === t ? 'today' : ''}" data-date="${d}"><small>${WD[parseD(d).getDay()]}</small><b>${parseD(d).getDate()}</b><small style="font-size:10px">${MES[parseD(d).getMonth()]}</small></button>`).join('')}</div></div>
+  <div class="step"><h2><i>3</i>Escolha o horário</h2>${!du ? '<p class="small muted">Escolha um serviço primeiro.</p>' : !ST.date ? '<p class="small muted">Escolha o dia.</p>' : slots.length ? `<div class="times">${slots.map(s => `<button class="${s === ST.time ? 'on' : ''}" data-time="${s}">${s}</button>`).join('')}</div>${LIVE ? '' : '<p class="tiny faint" style="margin-top:8px">Horários sujeitos à confirmação pelo WhatsApp.</p>'}` : '<p class="small muted">Sem horários livres neste dia para esse serviço. Tente outro dia.</p>'}</div>
+  <form class="step" id="fm"><h2><i>4</i>Seus dados</h2><label class="field"><span>Nome completo</span><input class="input" name="name" required minlength="2" maxlength="80" autocomplete="name" value="${esc(localStorage.getItem('bk_name') || '')}"></label><label class="field"><span>WhatsApp</span><input class="input" name="phone" required inputmode="tel" autocomplete="tel" placeholder="(63) 9…" value="${esc(localStorage.getItem('bk_phone') || '')}"></label><label class="field"><span>Observação (opcional)</span><textarea class="input" name="note" maxlength="500" placeholder="Ideia de nail art, formato, se é manutenção…"></textarea></label>
+  ${D.policy ? `<div class="card flat small" style="margin-bottom:12px"><b>Política do estúdio</b><div class="muted" style="margin-top:4px">${esc(D.policy)}</div></div>` : ''}
+  ${depPct() && du ? `<div class="infobox">Para garantir o horário é cobrado um sinal de ${depPct()}% (${money(total() * depPct() / 100)}) via Pix, enviado na confirmação.</div>` : ''}
+  <div class="sum"><button class="btn rose block" ${ST.time ? '' : 'disabled'} style="min-height:54px;font-size:17px">${ST.time ? `Pedir horário · ${WD[parseD(ST.date).getDay()]} ${parseD(ST.date).getDate()}/${pad(parseD(ST.date).getMonth() + 1)} às ${ST.time}` : 'Escolha serviço, dia e horário'}${du ? ` · ${money(total())}` : ''}</button></div></form>`}`;
+}
+document.addEventListener('change', e => { if (e.target.dataset.svc !== undefined) { ST.svcs = [...document.querySelectorAll('[data-svc]:checked')].map(i => i.value); const y = scrollY; draw(); scrollTo(0, y); } });
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-date]'); if (d) { ST.date = d.dataset.date; const y = scrollY; draw(); scrollTo(0, y); return; }
+  const t = e.target.closest('[data-time]'); if (t) { ST.time = t.dataset.time; const y = scrollY; draw(); scrollTo(0, y); }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target; if (!ST.time) return;
+  const name = f.name.value.trim(), phone = digits(f.phone.value), note = f.note.value.trim();
+  if (phone.length < 10) return toast('Confira o WhatsApp com DDD', true);
+  try { localStorage.setItem('bk_name', name); localStorage.setItem('bk_phone', f.phone.value); } catch (_) { }
+  const ss = selSvcs(); const names = ss.map(s => s.n).join(' + ');
+  const dt = parseD(ST.date); const [h, m] = ST.time.split(':').map(Number); dt.setHours(h, m, 0, 0);
+  const when = `${WDL[dt.getDay()]}, ${dt.getDate()}/${pad(dt.getMonth() + 1)} às ${ST.time}`;
+  const msg = `Olá! Gostaria de agendar:\n💅 *${names}*\n📅 *${when}*\n👤 ${name}\n📱 ${f.phone.value}${note ? '\n💬 ' + note : ''}\n\n(pedido feito pelo link de agendamento)`;
+  const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Enviando…';
+  if (LIVE && SB) {
+    const { error } = await SB.from('nail_booking_requests').insert({ slug: SLUG, name, phone, service_ids: ss.map(s => s.id), service_names: names, start_at: dt.toISOString(), duration_min: dur(), note });
+    if (error) { console.warn(error); btn.disabled = false; btn.textContent = 'Tentar de novo'; toast(/muitos/.test(error.message) ? 'Você já fez vários pedidos hoje. Fale pelo WhatsApp.' : 'Não foi possível enviar. Tente pelo WhatsApp.', true); if (D.whats) setTimeout(() => location.href = 'https://wa.me/' + D.whats + '?text=' + encodeURIComponent(msg), 1500); return; }
+    $('#bk').innerHTML = `<div class="bkhead"><img src="icons/icon-192.png" alt=""><h1>${esc(D.name)}</h1></div><div class="done"><div class="big">💅✨</div><h2>Pedido enviado!</h2><p class="muted">${esc(names)}<br><b>${when}</b></p><p>A ${esc(D.pro || 'profissional')} vai confirmar seu horário pelo WhatsApp em breve.</p>${D.whats ? `<a class="btn wa block" href="https://wa.me/${D.whats}?text=${encodeURIComponent(msg)}">Avisar também pelo WhatsApp</a>` : ''}</div>`;
+  } else {
+    if (!D.whats) { toast('O estúdio ainda não cadastrou o WhatsApp.', true); btn.disabled = false; return; }
+    $('#bk').innerHTML = `<div class="bkhead"><img src="icons/icon-192.png" alt=""><h1>${esc(D.name)}</h1></div><div class="done"><div class="big">💬</div><h2>Quase lá!</h2><p class="muted">Abrimos o WhatsApp com seu pedido pronto. É só tocar em <b>enviar</b>.</p><a class="btn wa block" href="https://wa.me/${D.whats}?text=${encodeURIComponent(msg)}">Abrir WhatsApp</a></div>`;
+    location.href = 'https://wa.me/' + D.whats + '?text=' + encodeURIComponent(msg);
+  }
+});
+load();
+</script>
+</body>
+</html>

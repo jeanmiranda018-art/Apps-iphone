@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9c2b2"/><stop offset=".5" stop-color="#c98f80"/><stop offset="1" stop-color="#9c5e50"/>
+    </linearGradient>
+    <radialGradient id="bg" cx=".8" cy=".15" r="1">
+      <stop offset="0" stop-color="#3a2622"/><stop offset=".55" stop-color="#171111"/><stop offset="1" stop-color="#0d0909"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="236" r="150" fill="none" stroke="url(#g)" stroke-width="5" opacity=".55"/>
+  <text x="256" y="318" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="250" font-style="italic" fill="url(#g)">S</text>
+  <path d="M338 134c0-24 13-40 28-40s28 16 28 40v46c0 9-7 16-16 16h-24c-9 0-16-7-16-16z" fill="url(#g)"/>
+  <path d="M346 130c2-14 10-24 20-24" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <text x="256" y="430" text-anchor="middle" font-family="Georgia, serif" font-size="40" letter-spacing="10" fill="url(#g)">NAIL</text>
+</svg>
