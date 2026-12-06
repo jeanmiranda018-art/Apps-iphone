@@ -1,0 +1,156 @@
+# Gera os instaladores do Meu Bolso a cada mudança em fontes/meu-bolso:
+# testes -> APK Android + instaladores Windows/macOS/Linux -> página de Releases do GitHub.
+name: Meu Bolso - testes e instaladores
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'fontes/meu-bolso/**'
+      - '.github/workflows/meu-bolso.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meu-bolso-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: fontes/meu-bolso
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: fontes/meu-bolso/package-lock.json
+      - run: npm ci
+      - id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Verificação de tipos
+        run: npm run typecheck
+      - name: Testes unitários
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Testes de interface (iPhone, Android e computador)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-dos-testes
+          path: fontes/meu-bolso/test-results/
+          retention-days: 7
+
+  android:
+    needs: testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: fontes/meu-bolso/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Preparar projeto Android
+        run: npm run android:prep
+      - name: Compilar APK
+        working-directory: fontes/meu-bolso/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Renomear APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/MeuBolso-Android-${{ needs.testes.outputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: fontes/meu-bolso/out/*.apk
+
+  computador:
+    needs: testes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: fontes/meu-bolso/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Gerar instaladores
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: computador-${{ matrix.os }}
+          path: |
+            fontes/meu-bolso/release/*.exe
+            fontes/meu-bolso/release/*.dmg
+            fontes/meu-bolso/release/*.AppImage
+            fontes/meu-bolso/release/*.deb
+          if-no-files-found: error
+
+  publicar:
+    needs: [testes, android, computador]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          pattern: '{android,computador-*}'
+          merge-multiple: true
+      - run: ls -la arquivos
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: meu-bolso-v${{ needs.testes.outputs.version }}
+          name: Meu Bolso ${{ needs.testes.outputs.version }}
+          make_latest: true
+          files: arquivos/*
+          body: |
+            **Meu Bolso — controle financeiro pessoal**
+
+            | Aparelho | Arquivo |
+            |---|---|
+            | iPhone | Não precisa baixar: abra https://jeanmiranda018-art.github.io/Apps-iphone/meu-bolso/ no Safari → Compartilhar → Adicionar à Tela de Início |
+            | Android | `MeuBolso-Android-*.apk` (permita "instalar apps desconhecidos") — ou instale pelo Chrome como app |
+            | Windows | `MeuBolso-Instalador-Windows-*.exe` (instalador) ou `MeuBolso-Portatil-Windows-*.exe` (sem instalar) |
+            | Mac | `MeuBolso-macOS-*.dmg` (na 1ª vez: botão direito → Abrir) |
+            | Linux | `MeuBolso-Linux-*.AppImage` ou `.deb` |
+
+            Gerado automaticamente a partir do commit ${{ github.sha }}.

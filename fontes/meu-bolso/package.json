@@ -1,0 +1,120 @@
+{
+  "name": "meu-bolso",
+  "version": "1.0.0",
+  "description": "Meu Bolso — controle financeiro pessoal (PWA, Android e computador)",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "icons": "node scripts/icons.mjs",
+    "desktop": "vite build && electron .",
+    "dist:linux": "vite build && electron-builder --linux --publish never",
+    "dist:win": "vite build && electron-builder --win --publish never",
+    "dist:mac": "vite build && electron-builder --mac --publish never",
+    "android:prep": "vite build && (test -d android || npx cap add android) && npx capacitor-assets generate --android --iconBackgroundColor \"#0f9d76\" --iconBackgroundColorDark \"#0f9d76\" --splashBackgroundColor \"#f4f6f5\" --splashBackgroundColorDark \"#0b1210\" && npx cap sync android",
+    "publicar-web": "vite build && rm -rf ../../meu-bolso && cp -r dist ../../meu-bolso"
+  },
+  "keywords": [],
+  "author": {
+    "name": "Geovana Assis Slompo",
+    "email": "geovana@meubolso.app"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@playwright/test": "^1.65.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@supabase/supabase-js": "^2.120.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "fake-indexeddb": "^6.2.9",
+    "preact": "^11.3.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "build": {
+    "appId": "br.slompo.meubolso",
+    "productName": "Meu Bolso",
+    "copyright": "© 2026 Geovana Assis Slompo",
+    "directories": {
+      "output": "release",
+      "buildResources": "build-assets"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build-assets/icon.png",
+      "package.json"
+    ],
+    "artifactName": "MeuBolso-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Meu Bolso",
+      "artifactName": "MeuBolso-Instalador-Windows-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MeuBolso-Portatil-Windows-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.finance",
+      "icon": "build-assets/icon.png",
+      "artifactName": "MeuBolso-macOS-${version}.${ext}",
+      "identity": "-"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "build-assets/icon.png",
+      "maintainer": "Geovana Assis Slompo",
+      "synopsis": "Controle financeiro pessoal",
+      "artifactName": "MeuBolso-Linux-${version}.${ext}"
+    }
+  },
+  "homepage": "https://jeanmiranda018-art.github.io/Apps-iphone/meu-bolso/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jeanmiranda018-art/Apps-iphone.git"
+  }
+}
